@@ -1,0 +1,9 @@
+[package]
+name = "dict"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+domain = { path = "../domain" }
+anyhow.workspace = true
+flate2 = "1"

@@ -1,0 +1,19 @@
+[package]
+name = "server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+domain = { path = "../domain" }
+dict = { path = "../dict" }
+ml = { path = "../ml" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+futures = "0.3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+fsrs = "6.6.1"
+axum = "0.7"
+tower-http = { version = "0.5", features = ["fs"] }

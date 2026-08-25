@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/domain", "crates/dict", "crates/ml", "crates/server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# candle 依赖用 opt-level 3：BGE embedding 在 CPU 上跑，debug（opt-level 0）下太慢。
+# 只优化这几个 crate，不影响 candle-kernels 的 CUDA 编译、也不拖慢自身代码的调试编译。
+[profile.dev.package.candle-core]
+opt-level = 3
+[profile.dev.package.candle-nn]
+opt-level = 3
+[profile.dev.package.candle-transformers]
+opt-level = 3
+[profile.dev.package.tokenizers]
+opt-level = 3
+
+# 固化 candle-kernels 的 CUDA 13.3 补丁（compatibility.cuh 里 __hmin_nan/__hmax_nan 加
+# `__CUDACC_VER_MAJOR__ < 13` 守卫），防止重新解包 registry 时丢失补丁。
+[patch.crates-io]
+candle-kernels = { path = "vendor/candle-kernels" }

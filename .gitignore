@@ -1,0 +1,28 @@
+/target
+Cargo.lock.orig
+
+# Python 虚拟环境
+.venv/
+
+# 模型权重（体积大，不入库）
+/models/
+
+# 词典二进制文件体积大，不入库，用 DICT_DIR 环境变量指向
+*.dict.dz
+*.idx
+*.ifo
+
+# 个人词库 SQLite 数据库（运行时生成）
+/vocab.db
+
+# 内网穿透工具（二进制 + 日志，不入库）
+/cloudflared.exe
+/cloudflared.log
+/cpolar.exe
+/cpolar.log
+/cpolar.log.*
+/cpolar_err.log
+
+# 运行时日志
+/server.log
+/server_err.log

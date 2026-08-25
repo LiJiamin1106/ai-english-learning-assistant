@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 英语学习助手</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --phonetic: #0f766e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .container { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { margin: 0; font-size: 24px; letter-spacing: .5px; }
+  header .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .tab {
+    padding: 8px 22px;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Chat */
+  .messages { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+  .msg { display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .msg.assistant { justify-content: flex-start; }
+  .bubble {
+    max-width: 84%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.assistant .bubble {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 2px 8px rgba(15,23,42,.04);
+  }
+  .msg.assistant .bubble .cursor { display: inline-block; width: 2px; height: 1em; background: var(--accent); vertical-align: -2px; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .chat-input { display: flex; gap: 10px; align-items: flex-end; }
+  #chat-input {
+    flex: 1;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    resize: none;
+    outline: none;
+    background: var(--card);
+    box-shadow: 0 4px 14px rgba(15,23,42,.06);
+    max-height: 160px;
+  }
+  #chat-input:focus { border-color: var(--accent); }
+  #send-btn {
+    padding: 12px 22px;
+    font-size: 15px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #send-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Dictionary */
+  .search-box { position: relative; }
+  #search {
+    width: 100%;
+    font-size: 18px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    outline: none;
+    background: var(--card);
+    box-shadow: 0 4px 14px rgba(15,23,42,.06);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  #search:focus { border-color: var(--accent); box-shadow: 0 4px 18px rgba(79,70,229,.14); }
+  .suggestions {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0; right: 0;
+    margin: 0; padding: 6px;
+    list-style: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.10);
+    max-height: 320px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  .suggestions li { padding: 9px 12px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+  .suggestions li.active, .suggestions li:hover { background: var(--accent-soft); color: var(--accent); }
+  .result { margin-top: 24px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 28px;
+    box-shadow: 0 4px 18px rgba(15,23,42,.05);
+  }
+  .word { font-size: 32px; font-weight: 700; }
+  .phonetic { color: var(--phonetic); font-size: 17px; margin-top: 4px; }
+  .def { margin: 18px 0 0; font-size: 15px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+  .def .tag { color: var(--muted); font-size: 13px; }
+  .empty-hint { text-align: center; color: var(--muted); font-size: 14px; padding: 40px 0; }
+  .notfound { text-align: center; color: var(--muted); padding: 32px 0; }
+  .notfound .big { font-size: 20px; color: var(--text); margin-bottom: 8px; }
+  .status { text-align: center; color: var(--muted); font-size: 13px; padding: 8px; min-height: 18px; }
+
+  .nickname-bar { display: flex; align-items: center; gap: 8px; justify-content: center; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
+  .nickname-bar input { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; width: 140px; background: var(--card); }
+  .nickname-bar input:focus { border-color: var(--accent); }
+  .save-btn { margin-top: 16px; padding: 8px 18px; font-size: 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--card); color: var(--accent); cursor: pointer; }
+  .save-btn.saved { background: var(--accent-soft); }
+  .save-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .clear-row { text-align: right; margin-top: 6px; }
+  .clear-btn { border: none; background: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .clear-btn:hover { color: #dc2626; background: #fef2f2; }
+  .vocab-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+  .vocab-item .v-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .vocab-item .v-word { font-size: 18px; font-weight: 600; }
+  .vocab-item .v-src { font-size: 12px; color: var(--muted); }
+  .vocab-item .v-del { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px 8px; border-radius: 6px; }
+  .vocab-item .v-del:hover { color: #dc2626; background: #fef2f2; }
+  .vocab-item .v-def { margin-top: 8px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+  .review-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; box-shadow: 0 4px 18px rgba(15,23,42,.05); min-height: 160px; }
+  .review-word { font-size: 30px; font-weight: 700; margin: 0; }
+  .review-def { margin: 14px 0 0; font-size: 15px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; color: var(--muted); }
+  .review-buttons { display: flex; gap: 10px; margin-top: 18px; }
+  .rate-btn { flex: 1; padding: 12px; font-size: 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; color: var(--text); transition: all .15s; }
+  .rate-btn.again:hover { background: #fef2f2; border-color: #dc2626; color: #dc2626; }
+  .rate-btn.hard:hover { background: #fff7ed; border-color: #ea580c; color: #ea580c; }
+  .rate-btn.good:hover { background: #f0fdf4; border-color: #16a34a; color: #16a34a; }
+  .rate-btn.easy:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI 英语学习助手</h1>
+      <p class="subtitle">雅思助教 · 本地 GPU 推理</p>
+    </header>
+
+    <div class="nickname-bar">
+      <span>我的昵称</span>
+      <input id="nickname" type="text" placeholder="输入昵称，如 小明" autocomplete="off">
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="chat">AI 助教</button>
+      <button class="tab" data-tab="dict">查词典</button>
+      <button class="tab" data-tab="vocab">个人词库</button>
+      <button class="tab" data-tab="review">复习</button>
+    </nav>
+
+    <!-- 聊天 -->
+    <section id="chat-panel" class="panel">
+      <div id="messages" class="messages">
+        <div class="msg assistant">
+          <div class="bubble">你好，我是你的英语学习助教。可以问我单词辨析、语法、纠错、写作升级等问题，例如「important 和 crucial 有什么区别？」</div>
+        </div>
+      </div>
+      <form id="chat-form" class="chat-input">
+        <textarea id="chat-input" rows="2" placeholder="输入你的问题…（Enter 发送，Shift+Enter 换行）"></textarea>
+        <button type="submit" id="send-btn">发送</button>
+      </form>
+      <p class="clear-row"><button id="clear-chat" class="clear-btn" type="button">清空对话</button></p>
+      <p id="chat-status" class="status"></p>
+    </section>
+
+    <!-- 查词典 -->
+    <section id="dict-panel" class="panel" style="display:none">
+      <div class="search-box">
+        <input id="search" type="text" placeholder="输入英文或中文，如 apple / 苹果 …"
+               autocomplete="off" spellcheck="false" autocapitalize="off">
+        <ul id="suggestions" class="suggestions"></ul>
+      </div>
+      <div id="result" class="result">
+        <p class="empty-hint">输入单词开始查询，支持前缀联想 ↑↓ 选择。</p>
+      </div>
+    </section>
+
+    <!-- 个人词库 -->
+    <section id="vocab-panel" class="panel" style="display:none">
+      <div id="vocab-list"></div>
+    </section>
+
+    <!-- 复习 -->
+    <section id="review-panel" class="panel" style="display:none">
+      <div id="review-card" class="review-card">
+        <p id="review-word" class="review-word"></p>
+        <pre id="review-def" class="review-def"></pre>
+      </div>
+      <div class="review-buttons">
+        <button class="rate-btn again" data-rating="again">忘记</button>
+        <button class="rate-btn hard" data-rating="hard">困难</button>
+        <button class="rate-btn good" data-rating="good">良好</button>
+        <button class="rate-btn easy" data-rating="easy">简单</button>
+      </div>
+      <p id="review-status" class="status"></p>
+    </section>
+  </div>
+
+<script>
+  // ===== Tab 切换 =====
+  const tabs = document.querySelectorAll('.tab');
+  const panels = { chat: document.getElementById('chat-panel'), dict: document.getElementById('dict-panel'), vocab: document.getElementById('vocab-panel'), review: document.getElementById('review-panel') };
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    Object.entries(panels).forEach(([k, el]) => { el.style.display = (k === t.dataset.tab) ? '' : 'none'; });
+    if (t.dataset.tab === 'vocab') loadVocab();
+    if (t.dataset.tab === 'review') loadReview();
+  }));
+
+  // ===== 昵称（localStorage 区分用户） =====
+  const nicknameInput = document.getElementById('nickname');
+  let nickname = localStorage.getItem('nickname') || '';
+  nicknameInput.value = nickname;
+  let historyTimer = null;
+  nicknameInput.addEventListener('input', () => {
+    nickname = nicknameInput.value.trim();
+    localStorage.setItem('nickname', nickname);
+    clearTimeout(historyTimer);
+    historyTimer = setTimeout(loadChatHistory, 500);
+  });
+
+  const vocabList = document.getElementById('vocab-list');
+
+  function isCjk(s) {
+    return /[一-鿿]/.test(s);
+  }
+
+  // ===== 聊天（SSE 流式） =====
+  const messages = document.getElementById('messages');
+  const chatForm = document.getElementById('chat-form');
+  const chatInput = document.getElementById('chat-input');
+  const sendBtn = document.getElementById('send-btn');
+  const chatStatus = document.getElementById('chat-status');
+  let sending = false;
+
+  function addMessage(role, text) {
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + role;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    msg.appendChild(bubble);
+    messages.appendChild(msg);
+    return bubble;
+  }
+
+  function appendCursor(bubble) {
+    const cur = document.createElement('span');
+    cur.className = 'cursor';
+    bubble.appendChild(cur);
+    return cur;
+  }
+
+  async function sendChat() {
+    const question = chatInput.value.trim();
+    if (!question || sending) return;
+    sending = true;
+    sendBtn.disabled = true;
+    chatStatus.textContent = '正在生成…';
+
+    addMessage('user', question);
+    const bubble = addMessage('assistant', '');
+    const cursor = appendCursor(bubble);
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nickname, user: question })
+      });
+      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) >= 0) {
+          const evt = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          // 拼接事件块内所有 data: 行（多行文本会被 SSE 拆成多行 data:）
+          const data = evt.split('\n')
+            .filter(l => l.startsWith('data:'))
+            .map(l => l.slice(5).replace(/^ /, ''))
+            .join('\n');
+          if (data) {
+            // 服务端每次发完整累积文本，直接替换显示（避免 BPE 碎片/乱码）
+            bubble.textContent = data;
+            bubble.appendChild(cursor);
+          }
+        }
+      }
+      chatStatus.textContent = '';
+    } catch (e) {
+      const base = bubble.textContent;
+      bubble.textContent = base + '\n\n[请求失败：' + e + ']';
+      chatStatus.textContent = '';
+    } finally {
+      if (cursor.parentNode) cursor.remove();
+      sending = false;
+      sendBtn.disabled = false;
+      messages.scrollTop = messages.scrollHeight;
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+  }
+
+  chatForm.addEventListener('submit', e => { e.preventDefault(); sendChat(); });
+  chatInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+  });
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + 'px';
+  });
+
+  // ===== 查词典（沿用原逻辑） =====
+  const input = document.getElementById('search');
+  const list = document.getElementById('suggestions');
+  const result = document.getElementById('result');
+  const status = document.getElementById('chat-status');
+  let active = -1, items = [], timer = null;
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+  }
+
+  function renderResult(entry) {
+    let phonetic = '';
+    let body = entry.definition;
+    const m = body.match(/^\*\[([^\]]*)\]\s*/);
+    if (m) { phonetic = m[1]; body = body.slice(m[0].length); }
+    const lines = body.split('\n').map(line => {
+      if (/^【.*】/.test(line)) return '<span class="tag">' + escapeHtml(line) + '</span>';
+      return escapeHtml(line);
+    });
+    result.innerHTML =
+      '<div class="card">' +
+        '<div class="word">' + escapeHtml(entry.word) + '</div>' +
+        (phonetic ? '<div class="phonetic">/' + escapeHtml(phonetic) + '/</div>' : '') +
+        '<pre class="def">' + lines.join('\n') + '</pre>' +
+        '<button class="save-btn" id="save-btn">收藏到词库</button>' +
+      '</div>';
+    document.getElementById('save-btn').addEventListener('click', () => saveVocab(entry));
+  }
+
+  async function saveVocab(entry) {
+    if (!nickname) { alert('请先在上方输入昵称'); nicknameInput.focus(); return; }
+    const btn = document.getElementById('save-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/vocab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user: nickname,
+          word: entry.word,
+          definition: entry.definition,
+          source: isCjk(entry.word) ? 'ce' : 'ec'
+        })
+      });
+      if (res.ok) { btn.textContent = '已收藏'; btn.classList.add('saved'); }
+      else { alert('收藏失败'); }
+    } catch (e) { alert('收藏失败：' + e); }
+    btn.disabled = false;
+  }
+
+  function renderNotFound(word) {
+    result.innerHTML =
+      '<div class="notfound"><div class="big">未找到「' + escapeHtml(word) + '」</div>' +
+      '该词不在当前词典中，可尝试其他拼写。</div>';
+  }
+
+  async function lookup(word) {
+    try {
+      const res = await fetch('/lookup?word=' + encodeURIComponent(word));
+      if (res.ok) renderResult(await res.json());
+      else renderNotFound(word);
+    } catch (e) { /* 忽略 */ }
+    hideSuggestions();
+  }
+
+  function hideSuggestions() { list.style.display = 'none'; active = -1; }
+
+  function renderSuggestions(words) {
+    items = words; active = -1;
+    if (!words.length) { hideSuggestions(); return; }
+    list.innerHTML = words.map(w => '<li>' + escapeHtml(w) + '</li>').join('');
+    list.style.display = 'block';
+    list.querySelectorAll('li').forEach((li, i) => {
+      li.addEventListener('mousedown', e => { e.preventDefault(); input.value = items[i]; lookup(items[i]); });
+      li.addEventListener('mouseenter', () => setActive(i));
+    });
+  }
+
+  function setActive(i) {
+    const lis = list.querySelectorAll('li');
+    if (active >= 0 && lis[active]) lis[active].classList.remove('active');
+    active = i;
+    if (lis[active]) lis[active].classList.add('active');
+  }
+
+  async function fetchSuggest(prefix) {
+    try {
+      const res = await fetch('/suggest?prefix=' + encodeURIComponent(prefix));
+      if (res.ok) renderSuggestions(await res.json());
+    } catch (e) { /* 忽略 */ }
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { hideSuggestions(); return; }
+    timer = setTimeout(() => fetchSuggest(q), 150);
+  });
+  input.addEventListener('keydown', e => {
+    const lis = list.querySelectorAll('li');
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (list.style.display === 'block' && lis.length) setActive((active + 1) % lis.length);
+      else fetchSuggest(input.value.trim());
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.style.display === 'block' && lis.length) setActive((active - 1 + lis.length) % lis.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = (active >= 0 && items[active]) ? items[active] : input.value.trim();
+      if (chosen) lookup(chosen);
+    } else if (e.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.search-box')) hideSuggestions();
+  });
+
+  // ===== 个人词库 =====
+  async function loadVocab() {
+    if (!nickname) {
+      vocabList.innerHTML = '<p class="empty-hint">请先在上方输入昵称，再收藏单词。</p>';
+      return;
+    }
+    try {
+      const res = await fetch('/vocab?user=' + encodeURIComponent(nickname));
+      const items = await res.json();
+      if (!items.length) {
+        vocabList.innerHTML = '<p class="empty-hint">还没有收藏的词，去「查词典」里收藏吧。</p>';
+        return;
+      }
+      vocabList.innerHTML = items.map(it =>
+        '<div class="vocab-item">' +
+          '<div class="v-head">' +
+            '<span class="v-word">' + escapeHtml(it.word) + '</span>' +
+            '<span class="v-src">' + (it.source === 'ce' ? '汉英' : '英汉') + '</span>' +
+            '<button class="v-del" data-id="' + it.id + '">删除</button>' +
+          '</div>' +
+          '<div class="v-def">' + escapeHtml(it.definition) + '</div>' +
+        '</div>'
+      ).join('');
+      vocabList.querySelectorAll('.v-del').forEach(btn => {
+        btn.addEventListener('click', () => deleteVocab(btn.dataset.id));
+      });
+    } catch (e) {
+      vocabList.innerHTML = '<p class="empty-hint">加载失败：' + e + '</p>';
+    }
+  }
+
+  async function deleteVocab(id) {
+    try {
+      await fetch('/vocab/' + id, { method: 'DELETE' });
+      loadVocab();
+    } catch (e) { /* 忽略 */ }
+  }
+
+  // ===== 会话历史 =====
+  async function loadChatHistory() {
+    if (!nickname) return;
+    try {
+      const res = await fetch('/chat/history?user=' + encodeURIComponent(nickname));
+      const rows = await res.json();
+      messages.innerHTML = '';
+      if (!rows.length) {
+        messages.innerHTML = '<div class="msg assistant"><div class="bubble">你好，我是你的英语学习助教。可以问我单词辨析、语法、纠错、写作升级等问题，例如「important 和 crucial 有什么区别？」</div></div>';
+        return;
+      }
+      rows.forEach(row => addMessage(row.role === 'user' ? 'user' : 'assistant', row.content));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  // 页面加载后，若有昵称则回显历史。
+  loadChatHistory();
+
+  document.getElementById('clear-chat').addEventListener('click', async () => {
+    if (!nickname) { alert('请先输入昵称'); nicknameInput.focus(); return; }
+    if (!confirm('确定清空「' + nickname + '」的全部对话历史吗？')) return;
+    try {
+      await fetch('/chat/history?user=' + encodeURIComponent(nickname), { method: 'DELETE' });
+      loadChatHistory();
+    } catch (e) { /* 忽略 */ }
+  });
+
+  // ===== 复习（FSRS） =====
+  const reviewWord = document.getElementById('review-word');
+  const reviewDef = document.getElementById('review-def');
+  const reviewStatus = document.getElementById('review-status');
+  let reviewQueue = [];
+  let reviewIndex = 0;
+
+  async function loadReview() {
+    if (!nickname) {
+      reviewWord.textContent = '';
+      reviewDef.textContent = '请先在上方输入昵称。';
+      reviewStatus.textContent = '';
+      return;
+    }
+    try {
+      const res = await fetch('/review?user=' + encodeURIComponent(nickname));
+      reviewQueue = await res.json();
+      reviewIndex = 0;
+      if (!reviewQueue.length) {
+        reviewWord.textContent = '';
+        reviewDef.textContent = '暂无需要复习的词，去「查词典」收藏一些吧。';
+        reviewStatus.textContent = '';
+      } else {
+        showReviewCard();
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function showReviewCard() {
+    const item = reviewQueue[reviewIndex];
+    reviewWord.textContent = item.word;
+    reviewDef.textContent = item.definition;
+    reviewStatus.textContent = '第 ' + (reviewIndex + 1) + ' / ' + reviewQueue.length + ' 个';
+  }
+
+  document.querySelectorAll('.rate-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const item = reviewQueue[reviewIndex];
+      if (!item) return;
+      try {
+        await fetch('/review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, rating: btn.dataset.rating })
+        });
+        reviewIndex++;
+        if (reviewIndex >= reviewQueue.length) loadReview();
+        else showReviewCard();
+      } catch (e) { /* 忽略 */ }
+    });
+  });
+</script>
+</body>
+</html>
